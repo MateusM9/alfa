@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Movimentações - Farmácia</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        .menu-divider { height: 1px; background: #eef2f6; margin: 10px 20px; }
+        .menu-subtitle { padding: 10px 25px; font-size: 11px; text-transform: uppercase; color: #94a3b8; letter-spacing: 1px; }
+        .search-input { width: 100%; padding: 12px; border: 2px solid #e1e5e9; border-radius: 10px; }
+        .table-container { background: white; border-radius: 20px; padding: 25px; overflow-x: auto; }
+        .table { width: 100%; border-collapse: collapse; }
+        .table th { text-align: left; padding: 12px; background: #f8fafc; }
+        .table td { padding: 12px; border-bottom: 1px solid #e2e8f0; }
+        .status-badge { padding: 4px 12px; border-radius: 20px; font-size: 12px; display: inline-block; }
+        .status-badge.normal { background: #d4edda; color: #155724; }
+        .status-badge.warning { background: #fff3cd; color: #856404; }
+        .quantidade-badge { background: #f1f5f9; padding: 4px 12px; border-radius: 30px; }
+        .cards-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px; margin-bottom: 30px; }
+        .card { background: white; border-radius: 15px; padding: 20px; display: flex; align-items: center; gap: 15px; box-shadow: 0 2px 10px rgba(0,0,0,0.05); }
+        .card-icon { width: 50px; height: 50px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 24px; }
+        .card.primary .card-icon { background: rgba(44,125,160,0.1); color: #2c7da0; }
+        .card.success .card-icon { background: rgba(42,157,143,0.1); color: #2a9d8f; }
+        .card.warning .card-icon { background: rgba(233,196,106,0.1); color: #e9c46a; }
+        .card h3 { font-size: 24px; margin: 0; }
+        .card p { margin: 0; color: #6c757d; font-size: 13px; }
+        .modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 1000; justify-content: center; align-items: center; }
+        .modal-content { background: white; width: 90%; max-width: 500px; border-radius: 15px; padding: 25px; }
+        .form-group { margin-bottom: 15px; }
+        .form-group label { display: block; margin-bottom: 5px; font-weight: 600; }
+        .form-group input, .form-group select { width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 8px; }
+        .btn-primary { background: #2c7da0; color: white; border: none; padding: 10px 20px; border-radius: 8px; cursor: pointer; }
+        .btn-primary:hover { background: #1a5a7a; }
+        .btn-cancel { background: #6c757d; }
+        .btn-cancel:hover { background: #5a6268; }
+    </style>
+</head>
+<body>
+    <div class="dashboard">
+        <div class="sidebar">
+            <div class="sidebar-header">
+                <h2>Farmácia</h2>
+                <p>Bem-vindo, {{ nome }}</p>
+            </div>
+            <div class="sidebar-menu">
+                <a href="{{ url_for('dashboard') }}" class="menu-item"><i class="fas fa-home"></i> Dashboard</a>
+                <a href="{{ url_for('medicamentos') }}" class="menu-item"><i class="fas fa-pills"></i> Medicamentos</a>
+                <a href="{{ url_for('cadastrar') }}" class="menu-item"><i class="fas fa-plus-circle"></i> Cadastrar</a>
+                <a href="{{ url_for('movimentacoes') }}" class="menu-item active"><i class="fas fa-exchange-alt"></i> Movimentações</a>
+                <a href="{{ url_for('relatorios_ia') }}" class="menu-item"><i class="fas fa-chart-bar"></i> Relatórios IA</a>
+                <div class="menu-divider"></div>
+                <div class="menu-subtitle"><i class="fas fa-history"></i> HISTÓRICO</div>
+                <a href="{{ url_for('medicamentos_historico') }}" class="menu-item"><i class="fas fa-history"></i> Histórico de Medicamentos</a>
+                <a href="{{ url_for('tabela_historico') }}" class="menu-item"><i class="fas fa-table"></i> Tabela de Histórico</a>
+            </div>
+        </div>
+        
+        <div class="main-content">
+            <div class="top-bar">
+                <div class="page-title"><h1>Movimentações</h1></div>
+                <div class="user-info">
+                    <span class="user-name"><i class="fas fa-user-circle"></i> {{ nome }}</span>
+                    <a href="{{ url_for('logout') }}" class="btn-logout"><i class="fas fa-sign-out-alt"></i> Sair</a>
+                </div>
+            </div>
+            
+            <div class="cards-grid">
+                <div class="card primary">
+                    <div class="card-icon"><i class="fas fa-exchange-alt"></i></div>
+                    <div><h3 id="total-movimentacoes">0</h3><p>Total movimentações</p></div>
+                </div>
+                <div class="card success">
+                    <div class="card-icon"><i class="fas fa-arrow-down"></i></div>
+                    <div><h3 id="total-entradas">0</h3><p>Entradas</p></div>
+                </div>
+                <div class="card warning">
+                    <div class="card-icon"><i class="fas fa-arrow-up"></i></div>
+                    <div><h3 id="total-saidas">0</h3><p>Saídas</p></div>
+                </div>
+                <div class="card">
+                    <div class="card-icon"><i class="fas fa-boxes"></i></div>
+                    <div><h3 id="total-itens">0</h3><p>Itens movimentados</p></div>
+                </div>
+            </div>
+            
+            <div style="margin-bottom: 20px;">
+                <button class="btn-primary" onclick="abrirModalMovimentacao()"><i class="fas fa-plus"></i> Nova Movimentação</button>
+            </div>
+            
+            <div class="table-container">
+                <table class="table">
+                    <thead>
+                        <tr>
+                            <th>Medicamento</th>
+                            <th>Lote</th>
+                            <th>Tipo</th>
+                            <th>Quantidade</th>
+                            <th>Data</th>
+                            <th>Usuário</th>
+                        </thead>
+                    <tbody id="tabela-movimentacoes">
+                        {% for mov in movimentacoes %}
+                        <tr>
+                            <td>{{ mov[0] }}</td>
+                            <td>{{ mov[1] }}</td>
+                            <td>
+                                {% if mov[2] == 'entrada' %}
+                                <span class="status-badge normal">📥 Entrada</span>
+                                {% else %}
+                                <span class="status-badge warning">📤 Saída</span>
+                                {% endif %}
+                            </td>
+                            <td>{{ mov[3] }} unid.</td>
+                            <td>{{ mov[4] }} </td>
+                            <td>{{ mov[5] }} </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Modal Nova Movimentação -->
+    <div id="modal-movimentacao" class="modal">
+        <div class="modal-content">
+            <h2>Registrar Movimentação</h2>
+            <form id="form-movimentacao" onsubmit="event.preventDefault(); registrarMovimentacao();">
+                <div class="form-group">
+                    <label>Medicamento</label>
+                    <select name="medicamento_id" id="med-select" required>
+                        <option value="">Selecione...</option>
+                        {% for med in medicamentos %}
+                        <option value="{{ med[0] }}">{{ med[1] }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Lote</label>
+                    <select name="lote_id" id="lote-select" required>
+                        <option value="">Selecione um medicamento primeiro</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Tipo</label>
+                    <select name="tipo" required>
+                        <option value="entrada">Entrada</option>
+                        <option value="saida">Saída</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Quantidade</label>
+                    <input type="number" name="quantidade" required min="1">
+                </div>
+                <div class="form-group">
+                    <label>Observação</label>
+                    <input type="text" name="observacao" placeholder="Opcional">
+                </div>
+                <div style="display: flex; gap: 10px; margin-top: 20px;">
+                    <button type="submit" class="btn-primary">Registrar</button>
+                    <button type="button" class="btn-primary btn-cancel" onclick="fecharModalMovimentacao()">Cancelar</button>
+                </div>
+            </form>
+        </div>
+    </div>
+    
+    <script>
+        // Dados das movimentações passados do Python para JavaScript
+        const movimentacoesData = [
+            {% for mov in movimentacoes %}
+            {
+                tipo: "{{ mov[2] }}",
+                quantidade: {{ mov[3] }}
+            }{% if not loop.last %},{% endif %}
+            {% endfor %}
+        ];
+        
+        // Calcular totais
+        let totalMovimentacoes = movimentacoesData.length;
+        let totalEntradas = 0;
+        let totalSaidas = 0;
+        let totalItensMov = 0;
+        
+        for (let i = 0; i < movimentacoesData.length; i++) {
+            if (movimentacoesData[i].tipo === 'entrada') {
+                totalEntradas++;
+            } else {
+                totalSaidas++;
+            }
+            totalItensMov += movimentacoesData[i].quantidade;
+        }
+        
+        document.getElementById('total-movimentacoes').innerText = totalMovimentacoes;
+        document.getElementById('total-entradas').innerText = totalEntradas;
+        document.getElementById('total-saidas').innerText = totalSaidas;
+        document.getElementById('total-itens').innerText = totalItensMov;
+        
+        function abrirModalMovimentacao() {
+            document.getElementById('modal-movimentacao').style.display = 'flex';
+            document.getElementById('med-select').value = '';
+            document.getElementById('lote-select').innerHTML = '<option value="">Selecione um medicamento primeiro</option>';
+        }
+        
+        function fecharModalMovimentacao() {
+            document.getElementById('modal-movimentacao').style.display = 'none';
+        }
+        
+        document.getElementById('med-select').addEventListener('change', function(){
+            let id = this.value;
+            if (!id) return;
+            fetch('/api/medicamento_lotes/' + id)
+                .then(response => response.json())
+                .then(data => {
+                    let select = document.getElementById('lote-select');
+                    select.innerHTML = '<option value="">Selecione um lote...</option>';
+                    for (let i = 0; i < data.length; i++) {
+                        let lote = data[i];
+                        select.innerHTML += '<option value="' + lote.id + '">' + lote.lote + ' (Estoque: ' + lote.quantidade + ' - Validade: ' + lote.validade + ')</option>';
+                    }
+                })
+                .catch(error => {
+                    console.error('Erro:', error);
+                    document.getElementById('lote-select').innerHTML = '<option value="">Erro ao carregar lotes</option>';
+                });
+        });
+        
+        function registrarMovimentacao() {
+            let form = document.getElementById('form-movimentacao');
+            let formData = new FormData(form);
+            
+            fetch('/movimentacoes', {
+                method: 'POST',
+                body: formData
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.sucesso) {
+                    alert('Movimentação registrada com sucesso!');
+                    location.reload();
+                } else {
+                    alert('Erro: ' + data.erro);
+                }
+            })
+            .catch(error => {
+                alert('Erro ao registrar movimentação: ' + error);
+            });
+        }
+        
+        window.onclick = function(event) {
+            let modal = document.getElementById('modal-movimentacao');
+            if (event.target === modal) {
+                modal.style.display = 'none';
+            }
+        }
+    </script>
+</body>
+</html>

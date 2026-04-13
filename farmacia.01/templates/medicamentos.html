@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Medicamentos - Farmácia</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        .menu-divider {
+            height: 1px;
+            background: #eef2f6;
+            margin: 10px 20px;
+        }
+        .menu-subtitle {
+            padding: 10px 25px;
+            font-size: 11px;
+            text-transform: uppercase;
+            color: #94a3b8;
+            letter-spacing: 1px;
+        }
+        .search-container {
+            margin-bottom: 25px;
+            position: relative;
+        }
+        .search-input {
+            width: 100%;
+            padding: 15px 20px 15px 50px;
+            border: 2px solid #e1e5e9;
+            border-radius: 12px;
+            font-size: 15px;
+        }
+        .search-icon {
+            position: absolute;
+            left: 20px;
+            top: 50%;
+            transform: translateY(-50%);
+            color: #a0aec0;
+        }
+        .table-container {
+            background: white;
+            border-radius: 20px;
+            padding: 25px;
+            overflow-x: auto;
+        }
+        .table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+        .table th {
+            text-align: left;
+            padding: 12px;
+            background: #f8fafc;
+            color: #1e293b;
+        }
+        .table td {
+            padding: 12px;
+            border-bottom: 1px solid #e2e8f0;
+        }
+        .quantidade-badge {
+            background: #f1f5f9;
+            padding: 4px 12px;
+            border-radius: 30px;
+            font-weight: 600;
+        }
+        .status-badge {
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 600;
+        }
+        .status-badge.normal { background: #d4edda; color: #155724; }
+        .status-badge.baixo { background: #fff3cd; color: #856404; }
+        .status-badge.critico { background: #f8d7da; color: #721c24; }
+        .btn-icon {
+            background: #f1f5f9;
+            border: none;
+            padding: 8px 12px;
+            border-radius: 8px;
+            cursor: pointer;
+            margin: 0 3px;
+        }
+        .btn-icon:hover {
+            background: #e2e8f0;
+        }
+        .action-buttons {
+            display: flex;
+            gap: 5px;
+        }
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.5);
+            z-index: 1000;
+            justify-content: center;
+            align-items: center;
+        }
+        .modal-content {
+            background: white;
+            width: 90%;
+            max-width: 700px;
+            border-radius: 15px;
+            padding: 25px;
+            position: relative;
+        }
+        .modal-close {
+            position: absolute;
+            top: 15px;
+            right: 15px;
+            background: none;
+            border: none;
+            font-size: 20px;
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body>
+    <div class="dashboard">
+        <div class="sidebar">
+            <div class="sidebar-header">
+                <h2>Farmácia</h2>
+                <p>Bem-vindo, {{ nome }}</p>
+            </div>
+            <div class="sidebar-menu">
+                <a href="{{ url_for('dashboard') }}" class="menu-item"><i class="fas fa-home"></i> Dashboard</a>
+                <a href="{{ url_for('medicamentos') }}" class="menu-item active"><i class="fas fa-pills"></i> Medicamentos</a>
+                <a href="{{ url_for('cadastrar') }}" class="menu-item"><i class="fas fa-plus-circle"></i> Cadastrar</a>
+                <a href="{{ url_for('movimentacoes') }}" class="menu-item"><i class="fas fa-exchange-alt"></i> Movimentações</a>
+                <a href="{{ url_for('relatorios_ia') }}" class="menu-item"><i class="fas fa-chart-bar"></i> Relatórios IA</a>
+                
+                <div class="menu-divider"></div>
+                <div class="menu-subtitle"><i class="fas fa-history"></i> HISTÓRICO</div>
+                <a href="{{ url_for('medicamentos_historico') }}" class="menu-item"><i class="fas fa-history"></i> Histórico de Medicamentos</a>
+                <a href="{{ url_for('tabela_historico') }}" class="menu-item"><i class="fas fa-table"></i> Tabela de Histórico</a>
+            </div>
+        </div>
+        
+        <div class="main-content">
+            <div class="top-bar">
+                <div class="page-title"><h1>Medicamentos</h1></div>
+                <div class="user-info">
+                    <span class="user-name"><i class="fas fa-user-circle"></i> {{ nome }}</span>
+                    <a href="{{ url_for('logout') }}" class="btn-logout"><i class="fas fa-sign-out-alt"></i> Sair</a>
+                </div>
+            </div>
+            
+            <div class="search-container">
+                <i class="fas fa-search search-icon"></i>
+                <input type="text" class="search-input" id="busca" placeholder="Buscar medicamento...">
+            </div>
+            
+            <div class="table-container">
+                <table class="table">
+                    <thead>
+                        <tr><th>Medicamento</th><th>Fabricante</th><th>Lotes</th><th>Total Estoque</th><th>Ações</th></tr>
+                    </thead>
+                    <tbody id="tabela-medicamentos">
+                        {% for med in medicamentos %}
+                        <tr>
+                            <td><strong>{{ med[2] }}</strong><br><small>{{ med[1] or 'Sem código' }}</small></td>
+                            <td>{{ med[4] or '---' }}</td>
+                            <td><button class="btn-icon" onclick="mostrarLotes( med[0] , '{{ med[2] }}')"><i class="fas fa-cubes"></i></button></td>
+                            <td><span class="quantidade-badge">
+                                {% set total = namespace(value=0) %}
+                                {% for lote in lotes %}
+                                    {% if lote[1] == med[0] %}
+                                        {% set total.value = total.value + lote[3] %}
+                                    {% endif %}
+                                {% endfor %}
+                                {{ total.value }} unidades
+                            </span></td>
+                            <td><div class="action-buttons">
+                                <button class="btn-icon" onclick="movimentar( med[0] )"><i class="fas fa-exchange-alt"></i></button>
+                                <button class="btn-icon" onclick="adicionarLote( med[0] )"><i class="fas fa-plus-circle"></i></button>
+                            </div></td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Modal Lotes -->
+    <div id="modal-lotes" class="modal">
+        <div class="modal-content">
+            <button class="modal-close" onclick="fecharModalLotes()"><i class="fas fa-times"></i></button>
+            <h2><i class="fas fa-cubes"></i> Lotes do Medicamento: <span id="medicamento-nome"></span></h2>
+            <div id="lotes-lista"></div>
+        </div>
+    </div>
+    
+    <script>
+        function mostrarLotes(id, nome) {
+            document.getElementById('medicamento-nome').innerText = nome;
+            document.getElementById('modal-lotes').style.display = 'flex';
+            fetch('/api/lotes/' + id).then(r=>r.json()).then(data=>{
+                let html = '<table class="table"><thead><tr><th>Lote</th><th>Quantidade</th><th>Validade</th><th>Status</th><th>Ações</th></tr></thead><tbody>';
+                data.forEach(l=>{
+                    let status = new Date(l.validade) < new Date() ? '<span class="status-badge critico">Vencido</span>' : '<span class="status-badge normal">Válido</span>';
+                    html += `<tr><td><strong>${l.lote}</strong></td><td>${l.quantidade} unid.</td><td>${l.validade}</td><td>${status}</td><td><button class="btn-icon" onclick="movimentarLote(${l.id})"><i class="fas fa-exchange-alt"></i></button></td></tr>`;
+                });
+                html += '</tbody></table>';
+                document.getElementById('lotes-lista').innerHTML = html;
+            });
+        }
+        function fecharModalLotes() { document.getElementById('modal-lotes').style.display = 'none'; }
+        function movimentar(id) { window.location.href = '/movimentacoes?medicamento=' + id; }
+        function adicionarLote(id) { window.location.href = '/adicionar_lote/' + id; }
+        function movimentarLote(id) { window.location.href = '/movimentar_lote/' + id; }
+        document.getElementById('busca').addEventListener('keyup', function(){
+            let busca = this.value.toLowerCase();
+            document.querySelectorAll('#tabela-medicamentos tr').forEach(linha => {
+                linha.style.display = linha.innerText.toLowerCase().includes(busca) ? '' : 'none';
+            });
+        });
+    </script>
+</body>
+</html>

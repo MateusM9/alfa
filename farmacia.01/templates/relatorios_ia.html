@@ -1,0 +1,567 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Relatórios IA - Farmácia</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 25px;
+            margin-bottom: 30px;
+        }
+        
+        .stat-card {
+            background: white;
+            border-radius: 20px;
+            padding: 25px;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.05);
+            transition: transform 0.3s;
+        }
+        
+        .stat-card:hover {
+            transform: translateY(-5px);
+        }
+        
+        .stat-icon {
+            width: 60px;
+            height: 60px;
+            border-radius: 15px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 28px;
+            margin-bottom: 20px;
+        }
+        
+        .stat-icon.primary { background: rgba(44, 125, 160, 0.1); color: #2c7da0; }
+        .stat-icon.success { background: rgba(42, 157, 143, 0.1); color: #2a9d8f; }
+        .stat-icon.warning { background: rgba(233, 196, 106, 0.1); color: #e9c46a; }
+        .stat-icon.danger { background: rgba(231, 111, 81, 0.1); color: #e76f51; }
+        .stat-icon.info { background: rgba(102, 126, 234, 0.1); color: #667eea; }
+        
+        .stat-value {
+            font-size: 32px;
+            font-weight: bold;
+            color: #1e293b;
+            margin-bottom: 5px;
+        }
+        
+        .stat-label {
+            color: #6c757d;
+            font-size: 14px;
+        }
+        
+        .chart-container {
+            background: white;
+            border-radius: 20px;
+            padding: 25px;
+            margin-bottom: 30px;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.05);
+        }
+        
+        .chart-title {
+            font-size: 18px;
+            font-weight: 600;
+            color: #1e293b;
+            margin-bottom: 20px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .alert-list {
+            list-style: none;
+            padding: 0;
+        }
+        
+        .alert-list li {
+            padding: 15px;
+            border-bottom: 1px solid #e2e8f0;
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+        
+        .alert-list li:last-child {
+            border-bottom: none;
+        }
+        
+        .alert-priority-high { border-left: 4px solid #e76f51; background: rgba(231, 111, 81, 0.05); }
+        .alert-priority-medium { border-left: 4px solid #e9c46a; background: rgba(233, 196, 106, 0.05); }
+        .alert-priority-low { border-left: 4px solid #2a9d8f; background: rgba(42, 157, 143, 0.05); }
+        
+        .recommendation-card {
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            color: white;
+            border-radius: 20px;
+            padding: 25px;
+            margin-bottom: 20px;
+        }
+        
+        .recommendation-title {
+            font-size: 18px;
+            font-weight: 600;
+            margin-bottom: 15px;
+        }
+        
+        .recommendation-list {
+            list-style: none;
+            padding: 0;
+        }
+        
+        .recommendation-list li {
+            padding: 10px 0;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            border-bottom: 1px solid rgba(255,255,255,0.2);
+        }
+        
+        .recommendation-list li:last-child {
+            border-bottom: none;
+        }
+        
+        .btn-refresh {
+            background: #2c7da0;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 10px;
+            cursor: pointer;
+            margin-bottom: 20px;
+        }
+        
+        .btn-refresh:hover {
+            background: #1a5a7a;
+        }
+        
+        .loading {
+            text-align: center;
+            padding: 50px;
+        }
+        
+        .spinner {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #2c7da0;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto;
+        }
+        
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        
+        .insight-text {
+            background: #f8fafc;
+            padding: 20px;
+            border-radius: 15px;
+            margin-top: 20px;
+            font-size: 14px;
+            line-height: 1.6;
+            color: #475569;
+        }
+        
+        .trend-up { color: #2a9d8f; }
+        .trend-down { color: #e76f51; }
+    </style>
+</head>
+<body>
+    <div class="dashboard">
+        <!-- Sidebar -->
+        <div class="sidebar">
+            <div class="sidebar-header">
+                <h2>Farmácia</h2>
+                <p>Bem-vindo, {{ nome }}</p>
+            </div>
+            <div class="sidebar-menu">
+                <a href="{{ url_for('dashboard') }}" class="menu-item"><i class="fas fa-home"></i> Dashboard</a>
+                <a href="{{ url_for('medicamentos') }}" class="menu-item"><i class="fas fa-pills"></i> Medicamentos</a>
+                <a href="{{ url_for('cadastrar') }}" class="menu-item"><i class="fas fa-plus-circle"></i> Cadastrar</a>
+                <a href="{{ url_for('movimentacoes') }}" class="menu-item"><i class="fas fa-exchange-alt"></i> Movimentações</a>
+                <a href="{{ url_for('relatorios_ia') }}" class="menu-item active"><i class="fas fa-chart-bar"></i> Relatórios IA</a>
+            </div>
+        </div>
+        
+        <!-- Main Content -->
+        <div class="main-content">
+            <div class="top-bar">
+                <div class="page-title">
+                    <h1><i class="fas fa-robot"></i> Relatórios com Inteligência Artificial</h1>
+                </div>
+                <div class="user-info">
+                    <span class="user-name"><i class="fas fa-user-circle"></i> {{ nome }}</span>
+                    <a href="{{ url_for('logout') }}" class="btn-logout"><i class="fas fa-sign-out-alt"></i> Sair</a>
+                </div>
+            </div>
+            
+            <button class="btn-refresh" onclick="carregarDados()">
+                <i class="fas fa-sync-alt"></i> Atualizar Relatórios
+            </button>
+            
+            <div id="conteudo-relatorios">
+                <!-- Cards de Estatísticas -->
+                <div class="stats-grid">
+                    <div class="stat-card">
+                        <div class="stat-icon primary">
+                            <i class="fas fa-chart-line"></i>
+                        </div>
+                        <div class="stat-value" id="total-medicamentos">0</div>
+                        <div class="stat-label">Total de Medicamentos</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-icon success">
+                            <i class="fas fa-boxes"></i>
+                        </div>
+                        <div class="stat-value" id="total-estoque">0</div>
+                        <div class="stat-label">Itens em Estoque</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-icon warning">
+                            <i class="fas fa-exchange-alt"></i>
+                        </div>
+                        <div class="stat-value" id="total-movimentacoes">0</div>
+                        <div class="stat-label">Movimentações (30 dias)</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-icon danger">
+                            <i class="fas fa-exclamation-triangle"></i>
+                        </div>
+                        <div class="stat-value" id="alertas-count">0</div>
+                        <div class="stat-label">Alertas Ativos</div>
+                    </div>
+                </div>
+                
+                <!-- Gráficos -->
+                <div class="chart-container">
+                    <div class="chart-title">
+                        <i class="fas fa-chart-pie" style="color: #2c7da0;"></i>
+                        Distribuição por Categoria
+                    </div>
+                    <canvas id="chart-categorias" height="100"></canvas>
+                </div>
+                
+                <div class="stats-grid">
+                    <div class="chart-container">
+                        <div class="chart-title">
+                            <i class="fas fa-chart-line" style="color: #2a9d8f;"></i>
+                            Movimentações Mensais
+                        </div>
+                        <canvas id="chart-movimentos" height="150"></canvas>
+                    </div>
+                    <div class="chart-container">
+                        <div class="chart-title">
+                            <i class="fas fa-chart-bar" style="color: #e9c46a;"></i>
+                            Top 10 Medicamentos + Vendidos
+                        </div>
+                        <canvas id="chart-top" height="150"></canvas>
+                    </div>
+                </div>
+                
+                <!-- Alertas da IA -->
+                <div class="chart-container">
+                    <div class="chart-title">
+                        <i class="fas fa-bell" style="color: #e76f51;"></i>
+                        Alertas Inteligentes
+                        <span class="badge" id="alertas-badge">0</span>
+                    </div>
+                    <ul class="alert-list" id="lista-alertas">
+                        <li>Carregando alertas...</li>
+                    </ul>
+                </div>
+                
+                <!-- Previsões e Recomendações -->
+                <div class="recommendation-card">
+                    <div class="recommendation-title">
+                        <i class="fas fa-brain"></i> Insights e Recomendações da IA
+                    </div>
+                    <ul class="recommendation-list" id="lista-recomendacoes">
+                        <li>Carregando recomendações...</li>
+                    </ul>
+                </div>
+                
+                <!-- Insight Detalhado -->
+                <div class="chart-container">
+                    <div class="chart-title">
+                        <i class="fas fa-lightbulb" style="color: #667eea;"></i>
+                        Análise Detalhada
+                    </div>
+                    <div class="insight-text" id="insight-texto">
+                        Carregando análise...
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <script>
+        let categoriasChart = null;
+        let movimentosChart = null;
+        let topChart = null;
+        
+        function carregarDados() {
+            mostrarLoading();
+            
+            fetch('/api/relatorios/dados')
+                .then(response => response.json())
+                .then(data => {
+                    atualizarEstatisticas(data);
+                    atualizarGraficos(data);
+                    atualizarAlertas(data);
+                    atualizarRecomendacoes(data);
+                    gerarInsight(data);
+                })
+                .catch(error => {
+                    console.error('Erro:', error);
+                    document.getElementById('conteudo-relatorios').innerHTML = '<div class="loading">Erro ao carregar dados. Tente novamente.</div>';
+                });
+        }
+        
+        function mostrarLoading() {
+            // Não precisa fazer nada, os dados já estão sendo carregados
+        }
+        
+        function atualizarEstatisticas(data) {
+            document.getElementById('total-medicamentos').innerText = data.total_medicamentos || 0;
+            document.getElementById('total-estoque').innerText = data.total_estoque || 0;
+            document.getElementById('total-movimentacoes').innerText = data.total_movimentacoes || 0;
+            
+            let totalAlertas = 0;
+            if (data.alertas) {
+                totalAlertas = (data.alertas.vencidos?.length || 0) + 
+                              (data.alertas.vencendo?.length || 0) + 
+                              (data.alertas.estoque_baixo?.length || 0) + 
+                              (data.alertas.zerados?.length || 0);
+            }
+            document.getElementById('alertas-count').innerText = totalAlertas;
+            document.getElementById('alertas-badge').innerText = totalAlertas;
+        }
+        
+        function atualizarGraficos(data) {
+            // Gráfico de Categorias
+            if (categoriasChart) categoriasChart.destroy();
+            const ctxCategorias = document.getElementById('chart-categorias').getContext('2d');
+            categoriasChart = new Chart(ctxCategorias, {
+                type: 'doughnut',
+                data: {
+                    labels: data.categorias.map(c => c.nome),
+                    datasets: [{
+                        data: data.categorias.map(c => c.total),
+                        backgroundColor: ['#2c7da0', '#61a5c2', '#2a9d8f', '#e9c46a', '#e76f51', '#667eea', '#764ba2'],
+                        borderWidth: 0
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    plugins: {
+                        legend: { position: 'bottom' }
+                    }
+                }
+            });
+            
+            // Gráfico de Movimentos
+            if (movimentosChart) movimentosChart.destroy();
+            const ctxMovimentos = document.getElementById('chart-movimentos').getContext('2d');
+            movimentosChart = new Chart(ctxMovimentos, {
+                type: 'line',
+                data: {
+                    labels: data.movimentos.map(m => m.mes),
+                    datasets: [
+                        {
+                            label: 'Entradas',
+                            data: data.movimentos.map(m => m.entradas),
+                            borderColor: '#2a9d8f',
+                            backgroundColor: 'rgba(42, 157, 143, 0.1)',
+                            fill: true,
+                            tension: 0.4
+                        },
+                        {
+                            label: 'Saídas',
+                            data: data.movimentos.map(m => m.saidas),
+                            borderColor: '#e76f51',
+                            backgroundColor: 'rgba(231, 111, 81, 0.1)',
+                            fill: true,
+                            tension: 0.4
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    plugins: {
+                        legend: { position: 'top' }
+                    }
+                }
+            });
+            
+            // Gráfico de Top Medicamentos
+            if (topChart) topChart.destroy();
+            const ctxTop = document.getElementById('chart-top').getContext('2d');
+            topChart = new Chart(ctxTop, {
+                type: 'bar',
+                data: {
+                    labels: data.top_medicamentos.map(m => m.nome.length > 15 ? m.nome.substring(0, 12) + '...' : m.nome),
+                    datasets: [{
+                        label: 'Unidades Vendidas',
+                        data: data.top_medicamentos.map(m => m.total),
+                        backgroundColor: '#e9c46a',
+                        borderRadius: 8
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    indexAxis: 'y',
+                    plugins: {
+                        legend: { position: 'top' }
+                    }
+                }
+            });
+        }
+        
+        function atualizarAlertas(data) {
+            const lista = document.getElementById('lista-alertas');
+            const alertas = data.alertas;
+            let html = '';
+            
+            if (alertas.vencidos && alertas.vencidos.length > 0) {
+                alertas.vencidos.forEach(a => {
+                    html += `<li class="alert-priority-high">
+                        <i class="fas fa-skull-crosswalk" style="color: #e76f51; font-size: 20px;"></i>
+                        <div><strong>⚠️ Medicamento Vencido</strong><br>
+                        ${a.nome} - Lote: ${a.lote} (Validade: ${a.validade})</div>
+                    </li>`;
+                });
+            }
+            
+            if (alertas.vencendo && alertas.vencendo.length > 0) {
+                alertas.vencendo.forEach(a => {
+                    html += `<li class="alert-priority-medium">
+                        <i class="fas fa-clock" style="color: #e9c46a; font-size: 20px;"></i>
+                        <div><strong>⏰ Próximo ao Vencimento</strong><br>
+                        ${a.nome} - Lote: ${a.lote} (Vence em ${a.validade})</div>
+                    </li>`;
+                });
+            }
+            
+            if (alertas.estoque_baixo && alertas.estoque_baixo.length > 0) {
+                alertas.estoque_baixo.forEach(a => {
+                    html += `<li class="alert-priority-medium">
+                        <i class="fas fa-exclamation-triangle" style="color: #e9c46a; font-size: 20px;"></i>
+                        <div><strong>📦 Estoque Baixo</strong><br>
+                        ${a.nome} - Lote: ${a.lote} (Estoque: ${a.quantidade} | Mínimo: ${a.minimo})</div>
+                    </li>`;
+                });
+            }
+            
+            if (alertas.zerados && alertas.zerados.length > 0) {
+                alertas.zerados.forEach(a => {
+                    html += `<li class="alert-priority-high">
+                        <i class="fas fa-times-circle" style="color: #e76f51; font-size: 20px;"></i>
+                        <div><strong>❌ Medicamento em Falta</strong><br>
+                        ${a.nome} - Lote: ${a.lote}</div>
+                    </li>`;
+                });
+            }
+            
+            if (html === '') {
+                html = '<li><i class="fas fa-check-circle" style="color: #2a9d8f;"></i> Nenhum alerta no momento. Estoque está normal!</li>';
+            }
+            
+            lista.innerHTML = html;
+        }
+        
+        function atualizarRecomendacoes(data) {
+            const lista = document.getElementById('lista-recomendacoes');
+            let html = '';
+            
+            const previsoes = data.previsoes || [];
+            
+            if (previsoes.length > 0) {
+                html += `<li><i class="fas fa-shopping-cart"></i> Medicamentos que precisam ser repostos em breve:</li>`;
+                previsoes.slice(0, 5).forEach(p => {
+                    html += `<li style="margin-left: 25px;">
+                        <i class="fas fa-arrow-right"></i> ${p.medicamento} (Lote: ${p.lote}) - 
+                        Estoque atual: ${p.estoque_atual} unidades | 
+                        Previsão de término: ${p.previsao_dias} dias
+                    </li>`;
+                });
+            }
+            
+            if (data.movimento_lento && data.movimento_lento.length > 0) {
+                html += `<li><i class="fas fa-turtle"></i> Medicamentos com baixa movimentação (últimos 90 dias):</li>`;
+                data.movimento_lento.slice(0, 3).forEach(m => {
+                    html += `<li style="margin-left: 25px;">
+                        <i class="fas fa-arrow-right"></i> ${m.nome} (Lote: ${m.lote}) - 
+                        Estoque parado: ${m.quantidade} unidades
+                    </li>`;
+                });
+            }
+            
+            if (data.saida_acima_media && data.saida_acima_media.length > 0) {
+                html += `<li><i class="fas fa-fire"></i> Medicamentos com alta demanda (acima da média):</li>`;
+                data.saida_acima_media.slice(0, 3).forEach(s => {
+                    html += `<li style="margin-left: 25px;">
+                        <i class="fas fa-arrow-right"></i> ${s.nome} (Lote: ${s.lote}) - 
+                        ${s.total} saídas nos últimos 30 dias | 
+                        Estoque atual: ${s.estoque} unidades
+                    </li>`;
+                });
+            }
+            
+            if (html === '') {
+                html = '<li><i class="fas fa-chart-line"></i> Todas as métricas estão dentro da normalidade. Continue monitorando!</li>';
+            }
+            
+            lista.innerHTML = html;
+        }
+        
+        function gerarInsight(data) {
+            const insightDiv = document.getElementById('insight-texto');
+            let insight = '';
+            
+            const totalEstoque = data.total_estoque || 0;
+            const totalMedicamentos = data.total_medicamentos || 0;
+            const mediaPorMedicamento = totalMedicamentos > 0 ? (totalEstoque / totalMedicamentos).toFixed(1) : 0;
+            
+            insight += `<p><strong>📊 Análise Geral do Estoque:</strong> O estoque atual possui ${totalEstoque} unidades distribuídas em ${totalMedicamentos} medicamentos, com média de ${mediaPorMedicamento} unidades por medicamento.</p>`;
+            
+            if (data.alertas.estoque_baixo && data.alertas.estoque_baixo.length > 3) {
+                insight += `<p><strong>⚠️ Atenção:</strong> Existem ${data.alertas.estoque_baixo.length} medicamentos com estoque abaixo do mínimo. Recomendamos fazer um pedido de reposição urgente.</p>`;
+            }
+            
+            if (data.alertas.vencidos && data.alertas.vencidos.length > 0) {
+                insight += `<p><strong>🚨 Crítico:</strong> ${data.alertas.vencidos.length} lotes estão vencidos. Estes itens devem ser removidos do estoque imediatamente.</p>`;
+            }
+            
+            if (data.alertas.vencendo && data.alertas.vencendo.length > 0) {
+                insight += `<p><strong>⏰ Alerta:</strong> ${data.alertas.vencendo.length} lotes estão próximos do vencimento. Considere promoções para acelerar a saída.</p>`;
+            }
+            
+            if (data.movimento_lento && data.movimento_lento.length > 5) {
+                insight += `<p><strong>🐢 Observação:</strong> ${data.movimento_lento.length} medicamentos não tiveram movimentação nos últimos 90 dias. Avalie a necessidade de mantê-los em estoque.</p>`;
+            }
+            
+            if (data.saida_acima_media && data.saida_acima_media.length > 0) {
+                insight += `<p><strong>🔥 Tendência de Mercado:</strong> ${data.saida_acima_media.length} medicamentos apresentam demanda acima da média. Considere aumentar o estoque destes itens.</p>`;
+            }
+            
+            insight += `<p><strong>💡 Recomendação Final:</strong> Mantenha o monitoramento constante dos lotes próximos ao vencimento e dos itens com estoque baixo para evitar rupturas e prejuízos.</p>`;
+            
+            insightDiv.innerHTML = insight;
+        }
+        
+        // Carregar dados ao abrir a página
+        carregarDados();
+        
+        // Atualizar a cada 5 minutos
+        setInterval(carregarDados, 300000);
+    </script>
+</body>
+</html>

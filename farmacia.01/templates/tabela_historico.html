@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tabela de Histórico - Farmácia</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        .filtros-container {
+            background: white;
+            padding: 20px;
+            border-radius: 15px;
+            margin-bottom: 25px;
+            display: flex;
+            gap: 15px;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+        
+        .filtro-input {
+            flex: 2;
+            min-width: 200px;
+            padding: 10px 15px;
+            border: 2px solid #e1e5e9;
+            border-radius: 8px;
+            font-size: 14px;
+        }
+        
+        .filtro-select {
+            flex: 1;
+            min-width: 150px;
+            padding: 10px 15px;
+            border: 2px solid #e1e5e9;
+            border-radius: 8px;
+            font-size: 14px;
+        }
+        
+        .btn-excel {
+            background: linear-gradient(135deg, #28a745, #20c997);
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 8px;
+            cursor: pointer;
+        }
+        
+        .btn-limpar {
+            background: #6c757d;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 8px;
+            cursor: pointer;
+        }
+        
+        .tabela-container {
+            background: white;
+            border-radius: 15px;
+            padding: 20px;
+            overflow-x: auto;
+        }
+        
+        .tabela-historico {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 13px;
+        }
+        
+        .tabela-historico th {
+            background: #1e293b;
+            color: white;
+            padding: 12px;
+            text-align: left;
+            font-weight: 600;
+        }
+        
+        .tabela-historico td {
+            padding: 10px 12px;
+            border-bottom: 1px solid #e2e8f0;
+            vertical-align: top;
+        }
+        
+        .tabela-historico tr:hover {
+            background: #f8fafc;
+        }
+        
+        .acao-badge {
+            padding: 4px 10px;
+            border-radius: 20px;
+            font-size: 11px;
+            font-weight: 600;
+            display: inline-block;
+        }
+        
+        .acao-INSERT { background: #d4edda; color: #155724; }
+        .acao-UPDATE { background: #fff3cd; color: #856404; }
+        .acao-DELETE { background: #f8d7da; color: #721c24; }
+        .acao-MOVIMENTACAO { background: #cce5ff; color: #004085; }
+        
+        .tabela-badge {
+            background: #e9ecef;
+            padding: 3px 8px;
+            border-radius: 12px;
+            font-size: 11px;
+            font-weight: 600;
+        }
+        
+        .detalhes-btn {
+            background: #2c7da0;
+            border: none;
+            color: white;
+            padding: 5px 12px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 12px;
+        }
+        
+        .detalhes-btn:hover {
+            background: #1a5a7a;
+        }
+        
+        .modal-detalhes {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.5);
+            z-index: 1000;
+            justify-content: center;
+            align-items: center;
+        }
+        
+        .modal-detalhes-content {
+            background: white;
+            width: 90%;
+            max-width: 700px;
+            max-height: 80%;
+            border-radius: 15px;
+            padding: 25px;
+            overflow: auto;
+        }
+        
+        .modal-detalhes-content h2 {
+            margin-bottom: 20px;
+            color: #1e293b;
+        }
+        
+        .modal-detalhes-content h3 {
+            margin: 15px 0 10px 0;
+            color: #475569;
+        }
+        
+        .modal-detalhes-content pre {
+            background: #f1f5f9;
+            padding: 15px;
+            border-radius: 8px;
+            overflow-x: auto;
+            font-size: 12px;
+            font-family: monospace;
+            white-space: pre-wrap;
+            word-wrap: break-word;
+        }
+        
+        .total-registros {
+            margin-top: 15px;
+            padding: 10px;
+            text-align: right;
+            font-size: 14px;
+            color: #475569;
+        }
+        
+        .fechar-modal {
+            background: #e76f51;
+            color: white;
+            border: none;
+            padding: 10px 25px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 14px;
+        }
+        
+        .fechar-modal:hover {
+            background: #d64f2a;
+        }
+        
+        .export-buttons {
+            display: flex;
+            gap: 10px;
+        }
+    </style>
+</head>
+<body>
+    <div class="dashboard">
+        <!-- Sidebar -->
+        <div class="sidebar">
+            <div class="sidebar-header">
+                <h2>Farmácia</h2>
+                <p>Bem-vindo, {{ nome }}</p>
+            </div>
+            <div class="sidebar-menu">
+                <a href="{{ url_for('dashboard') }}" class="menu-item"><i class="fas fa-home"></i> Dashboard</a>
+                <a href="{{ url_for('medicamentos') }}" class="menu-item"><i class="fas fa-pills"></i> Medicamentos</a>
+                <a href="{{ url_for('cadastrar') }}" class="menu-item"><i class="fas fa-plus-circle"></i> Cadastrar</a>
+                <a href="{{ url_for('movimentacoes') }}" class="menu-item"><i class="fas fa-exchange-alt"></i> Movimentações</a>
+                <a href="{{ url_for('relatorios') }}" class="menu-item"><i class="fas fa-chart-bar"></i> Relatórios IA</a>
+                <a href="{{ url_for('tabela_historico') }}" class="menu-item active"><i class="fas fa-history"></i> Tabela Histórico</a>
+            </div>
+        </div>
+        
+        <!-- Main Content -->
+        <div class="main-content">
+            <div class="top-bar">
+                <div class="page-title">
+                    <h1><i class="fas fa-history"></i> Tabela de Histórico de Medicamentos</h1>
+                </div>
+                <div class="user-info">
+                    <span class="user-name"><i class="fas fa-user-circle"></i> {{ nome }}</span>
+                    <a href="{{ url_for('logout') }}" class="btn-logout"><i class="fas fa-sign-out-alt"></i> Sair</a>
+                </div>
+            </div>
+            
+            <!-- Filtros -->
+            <div class="filtros-container">
+                <input type="text" id="filtro-busca" class="filtro-input" placeholder="🔍 Buscar por medicamento, lote ou usuário..." onkeyup="filtrarTabela()">
+                
+                <select id="filtro-tabela" class="filtro-select" onchange="filtrarTabela()">
+                    <option value="">Todas as tabelas</option>
+                    <option value="medicamentos">📋 Medicamentos</option>
+                    <option value="lotes">📦 Lotes</option>
+                    <option value="movimentacoes">🔄 Movimentações</option>
+                </select>
+                
+                <select id="filtro-acao" class="filtro-select" onchange="filtrarTabela()">
+                    <option value="">Todas as ações</option>
+                    <option value="INSERT">➕ Cadastro</option>
+                    <option value="UPDATE">✏️ Atualização</option>
+                    <option value="DELETE">🗑️ Exclusão</option>
+                    <option value="MOVIMENTACAO">🔄 Movimentação</option>
+                </select>
+                
+                <input type="date" id="filtro-data-inicio" class="filtro-input" style="flex:0.5;" onchange="filtrarTabela()" placeholder="Data início">
+                <input type="date" id="filtro-data-fim" class="filtro-input" style="flex:0.5;" onchange="filtrarTabela()" placeholder="Data fim">
+                
+                <div class="export-buttons">
+                    <button class="btn-excel" onclick="exportarExcel()"><i class="fas fa-file-excel"></i> Exportar</button>
+                    <button class="btn-limpar" onclick="limparFiltros()"><i class="fas fa-eraser"></i> Limpar</button>
+                </div>
+            </div>
+            
+            <!-- Tabela de Histórico -->
+            <div class="tabela-container">
+                <table class="tabela-historico" id="tabela-historico">
+                    <thead>
+                        <tr>
+                            <th>Data/Hora</th>
+                            <th>Tabela</th>
+                            <th>ID</th>
+                            <th>Ação</th>
+                            <th>Medicamento</th>
+                            <th>Lote</th>
+                            <th>Usuário</th>
+                            <th>Detalhes</th>
+                        </thead>
+                    <tbody>
+                        {% for hist in historico %}
+                        <tr id="row-{{ loop.index }}" data-tabela="{{ hist[1] }}" data-acao="{{ hist[3] }}" data-busca="{{ (hist[8] or '')|lower }} {{ (hist[9] or '')|lower }}">
+                            <td>{{ hist[7] }}</td>
+                            <td>
+                                {% if hist[1] == 'medicamentos' %}
+                                <span class="tabela-badge"><i class="fas fa-pills"></i> Medicamento</span>
+                                {% elif hist[1] == 'lotes' %}
+                                <span class="tabela-badge"><i class="fas fa-cubes"></i> Lote</span>
+                                {% else %}
+                                <span class="tabela-badge"><i class="fas fa-exchange-alt"></i> Movimentação</span>
+                                {% endif %}
+                            </td>
+                            <td>#{{ hist[2] }}</td>
+                            <td>
+                                <span class="acao-badge acao-{{ hist[3] }}">
+                                    {% if hist[3] == 'INSERT' %}
+                                    <i class="fas fa-plus-circle"></i> Cadastro
+                                    {% elif hist[3] == 'UPDATE' %}
+                                    <i class="fas fa-edit"></i> Atualização
+                                    {% elif hist[3] == 'DELETE' %}
+                                    <i class="fas fa-trash"></i> Exclusão
+                                    {% else %}
+                                    <i class="fas fa-exchange-alt"></i> Movimentação
+                                    {% endif %}
+                                </span>
+                            </td>
+                            <td>
+                                {% if hist[8] %}
+                                <strong>{{ hist[8] }}</strong>
+                                {% else %}
+                                <span style="color: #94a3b8;">---</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% if hist[9] %}
+                                <span class="tabela-badge">{{ hist[9] }}</span>
+                                {% else %}
+                                <span style="color: #94a3b8;">---</span>
+                                {% endif %}
+                            </td>
+                            <td>{{ hist[10] or 'Sistema' }}</td>
+                            <td>
+                                <button class="detalhes-btn" onclick="verDetalhes('{{ loop.index }}')">
+                                    <i class="fas fa-eye"></i> Ver
+                                </button>
+                            </td>
+                        </tr>
+                        
+                        <!-- Dados escondidos -->
+                        <div style="display:none;" id="dados-ant-{{ loop.index }}">{{ hist[4] or '' }}</div>
+                        <div style="display:none;" id="dados-nov-{{ loop.index }}">{{ hist[5] or '' }}</div>
+                        {% endfor %}
+                    </tbody>
+                </table>
+                
+                <div class="total-registros" id="total-registros">
+                    <i class="fas fa-list"></i> Total de registros: <strong>{{ historico|length }}</strong>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Modal de Detalhes -->
+    <div id="modal-detalhes" class="modal-detalhes">
+        <div class="modal-detalhes-content">
+            <h2><i class="fas fa-info-circle"></i> Detalhes da Alteração</h2>
+            <hr>
+            <h3>📋 Dados Anteriores:</h3>
+            <pre id="modal-dados-anteriores"></pre>
+            <h3>🆕 Dados Novos:</h3>
+            <pre id="modal-dados-novos"></pre>
+            <div style="text-align: right; margin-top: 20px;">
+                <button class="fechar-modal" onclick="fecharModal()">Fechar</button>
+            </div>
+        </div>
+    </div>
+    
+    <script>
+        function filtrarTabela() {
+            const busca = document.getElementById('filtro-busca').value.toLowerCase();
+            const tabelaFiltro = document.getElementById('filtro-tabela').value;
+            const acaoFiltro = document.getElementById('filtro-acao').value;
+            const dataInicio = document.getElementById('filtro-data-inicio').value;
+            const dataFim = document.getElementById('filtro-data-fim').value;
+            
+            const linhas = document.querySelectorAll('#tabela-historico tbody tr');
+            let visiveis = 0;
+            
+            linhas.forEach(linha => {
+                const dataTexto = linha.cells[0].textContent;
+                const dataLinha = new Date(dataTexto.split(' ')[0]);
+                const tabela = linha.getAttribute('data-tabela');
+                const acao = linha.getAttribute('data-acao');
+                const buscaTexto = linha.getAttribute('data-busca') || '';
+                
+                let mostrar = true;
+                
+                if (busca && !buscaTexto.includes(busca)) {
+                    mostrar = false;
+                }
+                
+                if (tabelaFiltro && tabela !== tabelaFiltro) {
+                    mostrar = false;
+                }
+                
+                if (acaoFiltro && acao !== acaoFiltro) {
+                    mostrar = false;
+                }
+                
+                if (dataInicio && dataLinha < new Date(dataInicio)) {
+                    mostrar = false;
+                }
+                if (dataFim && dataLinha > new Date(dataFim)) {
+                    mostrar = false;
+                }
+                
+                if (mostrar) {
+                    linha.style.display = '';
+                    visiveis++;
+                } else {
+                    linha.style.display = 'none';
+                }
+            });
+            
+            document.getElementById('total-registros').innerHTML = '<i class="fas fa-list"></i> Mostrando <strong>' + visiveis + '</strong> de <strong>{{ historico|length }}</strong> registros';
+        }
+        
+        function limparFiltros() {
+            document.getElementById('filtro-busca').value = '';
+            document.getElementById('filtro-tabela').value = '';
+            document.getElementById('filtro-acao').value = '';
+            document.getElementById('filtro-data-inicio').value = '';
+            document.getElementById('filtro-data-fim').value = '';
+            filtrarTabela();
+        }
+        
+        function verDetalhes(index) {
+            const dadosAnteriores = document.getElementById('dados-ant-' + index).innerHTML;
+            const dadosNovos = document.getElementById('dados-nov-' + index).innerHTML;
+            
+            document.getElementById('modal-dados-anteriores').innerHTML = dadosAnteriores || '--- Nenhum dado anterior ---';
+            document.getElementById('modal-dados-novos').innerHTML = dadosNovos || '--- Nenhum dado novo ---';
+            
+            document.getElementById('modal-detalhes').style.display = 'flex';
+        }
+        
+        function fecharModal() {
+            document.getElementById('modal-detalhes').style.display = 'none';
+        }
+        
+        function exportarExcel() {
+            let conteudo = "Data/Hora;Tabela;Registro ID;Ação;Medicamento;Lote;Usuário\n";
+            
+            const linhas = document.querySelectorAll('#tabela-historico tbody tr');
+            
+            linhas.forEach(linha => {
+                if (linha.style.display !== 'none') {
+                    const data = linha.cells[0].textContent;
+                    const tabela = linha.cells[1].textContent;
+                    const id = linha.cells[2].textContent;
+                    const acao = linha.cells[3].textContent;
+                    const medicamento = linha.cells[4].textContent;
+                    const lote = linha.cells[5].textContent;
+                    const usuario = linha.cells[6].textContent;
+                    
+                    conteudo += data + ";" + tabela + ";" + id + ";" + acao + ";" + medicamento + ";" + lote + ";" + usuario + "\n";
+                }
+            });
+            
+            const blob = new Blob(["\uFEFF" + conteudo], { type: 'text/csv;charset=utf-8;' });
+            const link = document.createElement('a');
+            const url = URL.createObjectURL(blob);
+            link.href = url;
+            link.setAttribute('download', 'historico_medicamentos_' + new Date().toISOString().slice(0,19) + '.csv');
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            URL.revokeObjectURL(url);
+        }
+        
+        window.onclick = function(event) {
+            const modal = document.getElementById('modal-detalhes');
+            if (event.target === modal) {
+                modal.style.display = 'none';
+            }
+        }
+    </script>
+</body>
+</html>
